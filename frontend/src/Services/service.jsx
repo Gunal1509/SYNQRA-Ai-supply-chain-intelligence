@@ -31,6 +31,13 @@ export const submit = async (orderform) => {
         return null;
     }
 };
+export const getOrderHistory = async (orderId) => {
+    const response = await axiosInstance.get(
+        `/api/gunal/${orderId}/history`
+    );
+
+    return response.data;
+};
 
 export const remove = async (id) => {
     try {
@@ -109,6 +116,15 @@ export const createShipment = async (shipment) => {
     );
     return response.data;
 };
+
+export const getShipmentHistory = async (shipmentId) => {
+    const response = await axiosInstance.get(
+        `/api/shipments/${shipmentId}/history`
+    );
+
+    return response.data;
+};
+
 
 export const updateShipment = async (id, shipment) => {
     const response = await axiosInstance.put(
