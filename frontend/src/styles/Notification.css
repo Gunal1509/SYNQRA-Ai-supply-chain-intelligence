@@ -26,3 +26,14 @@
   padding: 8px 12px;
   cursor: pointer;
 }
+
+.notification-error {
+  color: #dc2626;
+  margin: 12px 0;
+  font-size: 14px;
+}
+
+.notification-card button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

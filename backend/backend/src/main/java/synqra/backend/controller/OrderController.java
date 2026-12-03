@@ -1,13 +1,14 @@
-
 package synqra.backend.controller;
 
 import synqra.backend.entity.Order;
+import synqra.backend.entity.OrderHistory;
 import synqra.backend.service.OrderService;
 import synqra.backend.dto.PageResponse;
 
 import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.core.Authentication;
+
 import java.util.List;
 
 @RestController
@@ -26,7 +27,6 @@ public class OrderController {
         return orderService.getOrders();
     }
 
-    // Paginated orders
     @GetMapping("/page")
     public PageResponse<Order> getOrdersPaged(
             @RequestParam(defaultValue = "0") int page,
@@ -43,19 +43,30 @@ public class OrderController {
         return PageResponse.from(result);
     }
 
-    // Create order for logged-in user
-   @PostMapping
-public Order createOrders(
-        @RequestBody Order order,
-        @RequestParam Long supplierId,
-        Authentication authentication) {
+    @PostMapping
+    public Order createOrders(
+            @RequestBody Order order,
+            @RequestParam Long supplierId,
+            Authentication authentication) {
 
-    return orderService.addOrders(
-            order,
-            supplierId,
-            authentication.getName()
-    );
-}
+        return orderService.addOrders(
+                order,
+                supplierId,
+                authentication.getName()
+        );
+    }
+
+    // GET ORDER HISTORY
+    @GetMapping("/{id}/history")
+    public List<OrderHistory> getOrderHistory(
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        return orderService.getOrderHistory(
+                id,
+                authentication.getName()
+        );
+    }
 
     @DeleteMapping("/{id}")
     public void deleteOrder(@PathVariable Long id) {

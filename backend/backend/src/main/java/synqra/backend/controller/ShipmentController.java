@@ -1,7 +1,10 @@
 package synqra.backend.controller;
 
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.Authentication;
+
 import synqra.backend.entity.Shipment;
+import synqra.backend.entity.ShipmentHistory;
 import synqra.backend.service.ShipmentService;
 
 import java.util.List;
@@ -27,6 +30,18 @@ public class ShipmentController {
         return shipmentService.getShipmentById(id);
     }
 
+    // GET SHIPMENT HISTORY
+    @GetMapping("/{id}/history")
+    public List<ShipmentHistory> getShipmentHistory(
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        return shipmentService.getShipmentHistory(
+                id,
+                authentication.getName()
+        );
+    }
+
     @PostMapping
     public Shipment createShipment(
             @RequestBody Shipment shipment) {
@@ -44,7 +59,6 @@ public class ShipmentController {
 
     @DeleteMapping("/{id}")
     public void deleteShipment(@PathVariable Long id) {
-
         shipmentService.deleteShipment(id);
     }
 }

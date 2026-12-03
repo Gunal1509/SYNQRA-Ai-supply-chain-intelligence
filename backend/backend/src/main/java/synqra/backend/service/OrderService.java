@@ -9,6 +9,8 @@ import synqra.backend.repository.ShipmentRepository;
 import synqra.backend.repository.SupplierRepository;
 import synqra.backend.repository.UserRepository;
 import synqra.backend.exception.ResourceNotFoundException;
+import synqra.backend.repository.OrderHistoryRepository;
+import synqra.backend.entity.OrderHistory;
 
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.PageRequest;
@@ -31,19 +33,22 @@ public class OrderService {
     private final ShipmentRepository shipmentRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final OrderHistoryRepository orderHistoryRepository;
 
     public OrderService(
             OrderRepository orderRepository,
             SupplierRepository supplierRepository,
             ShipmentRepository shipmentRepository,
             UserRepository userRepository,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+         OrderHistoryRepository orderHistoryRepository) {
 
         this.orderRepository = orderRepository;
         this.supplierRepository = supplierRepository;
         this.shipmentRepository = shipmentRepository;
         this.userRepository = userRepository;
         this.notificationService = notificationService;
+        this.orderHistoryRepository = orderHistoryRepository;
     }
 
     public List<Order> getOrders() {
@@ -117,9 +122,33 @@ public class OrderService {
 
             return predicate;
         };
+        
 
         return orderRepository.findAll(specification, pageable);
     }
+    public List<OrderHistory> getOrderHistory(
+        Long orderId,
+        String userEmail) {
+
+    Order order = orderRepository.findById(orderId)
+            .orElseThrow(() ->
+                    new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Order not found"));
+
+    if (order.getUser() == null
+            || !order.getUser().getEmail().equals(userEmail)) {
+
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "You are not authorized to view this order history");
+    }
+
+    return orderHistoryRepository
+            .findByOrderIdAndUserIdOrderByUpdatedAtDesc(
+                    orderId,
+                    order.getUser().getId());
+}
 
     // CREATE ORDER + NOTIFICATION
     @Transactional
