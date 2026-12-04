@@ -4,13 +4,15 @@ package synqra.backend.service;
 import synqra.backend.entity.Order;
 import synqra.backend.entity.Supplier;
 import synqra.backend.entity.User;
+import synqra.backend.entity.OrderHistory;
+
 import synqra.backend.repository.OrderRepository;
 import synqra.backend.repository.ShipmentRepository;
 import synqra.backend.repository.SupplierRepository;
 import synqra.backend.repository.UserRepository;
-import synqra.backend.exception.ResourceNotFoundException;
 import synqra.backend.repository.OrderHistoryRepository;
-import synqra.backend.entity.OrderHistory;
+
+import synqra.backend.exception.ResourceNotFoundException;
 
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.PageRequest;
@@ -34,6 +36,7 @@ public class OrderService {
     private final UserRepository userRepository;
     private final NotificationService notificationService;
     private final OrderHistoryRepository orderHistoryRepository;
+    private final ActivityLogService activityLogService;
 
     public OrderService(
             OrderRepository orderRepository,
@@ -41,7 +44,8 @@ public class OrderService {
             ShipmentRepository shipmentRepository,
             UserRepository userRepository,
             NotificationService notificationService,
-         OrderHistoryRepository orderHistoryRepository) {
+            OrderHistoryRepository orderHistoryRepository,
+            ActivityLogService activityLogService) {
 
         this.orderRepository = orderRepository;
         this.supplierRepository = supplierRepository;
@@ -49,12 +53,15 @@ public class OrderService {
         this.userRepository = userRepository;
         this.notificationService = notificationService;
         this.orderHistoryRepository = orderHistoryRepository;
+        this.activityLogService = activityLogService;
     }
 
+    // GET ALL ORDERS
     public List<Order> getOrders() {
         return orderRepository.findAll();
     }
 
+    // PAGINATED ORDERS
     public Page<Order> getOrdersPaged(
             int page,
             int size,
@@ -82,7 +89,10 @@ public class OrderService {
                         : Sort.Direction.ASC;
 
         Pageable pageable = PageRequest.of(
-                page, size, Sort.by(sortDirection, sortBy));
+                page,
+                size,
+                Sort.by(sortDirection, sortBy)
+        );
 
         Specification<Order> specification = (root, query, cb) -> {
 
@@ -95,14 +105,17 @@ public class OrderService {
 
                 var searchPredicate = cb.like(
                         cb.lower(root.get("order").as(String.class)),
-                        keyword);
+                        keyword
+                );
 
                 try {
                     Long orderId = Long.parseLong(search.trim());
 
                     searchPredicate = cb.or(
                             searchPredicate,
-                            cb.equal(root.get("id"), orderId));
+                            cb.equal(root.get("id"), orderId)
+                    );
+
                 } catch (NumberFormatException ignored) {
                 }
 
@@ -117,40 +130,46 @@ public class OrderService {
                         predicate,
                         cb.equal(
                                 cb.lower(root.get("status")),
-                                status.trim().toLowerCase()));
+                                status.trim().toLowerCase()
+                        )
+                );
             }
 
             return predicate;
         };
-        
 
         return orderRepository.findAll(specification, pageable);
     }
+
+    // GET ORDER HISTORY
     public List<OrderHistory> getOrderHistory(
-        Long orderId,
-        String userEmail) {
+            Long orderId,
+            String userEmail) {
 
-    Order order = orderRepository.findById(orderId)
-            .orElseThrow(() ->
-                    new ResponseStatusException(
-                            HttpStatus.NOT_FOUND,
-                            "Order not found"));
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Order not found"
+                        ));
 
-    if (order.getUser() == null
-            || !order.getUser().getEmail().equals(userEmail)) {
+        if (order.getUser() == null
+                || !order.getUser().getEmail().equals(userEmail)) {
 
-        throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "You are not authorized to view this order history");
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You are not authorized to view this order history"
+            );
+        }
+
+        return orderHistoryRepository
+                .findByOrderIdAndUserIdOrderByUpdatedAtDesc(
+                        orderId,
+                        order.getUser().getId()
+                );
     }
 
-    return orderHistoryRepository
-            .findByOrderIdAndUserIdOrderByUpdatedAtDesc(
-                    orderId,
-                    order.getUser().getId());
-}
-
-    // CREATE ORDER + NOTIFICATION
+    // CREATE ORDER + NOTIFICATION + ACTIVITY LOG
     @Transactional
     public Order addOrders(
             Order order,
@@ -161,18 +180,21 @@ public class OrderService {
                 .orElseThrow(() ->
                         new ResponseStatusException(
                                 HttpStatus.NOT_FOUND,
-                                "Supplier not found"));
+                                "Supplier not found"
+                        ));
 
         User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() ->
                         new ResponseStatusException(
                                 HttpStatus.NOT_FOUND,
-                                "User not found"));
+                                "User not found"
+                        ));
 
         if (!user.isActive()) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "Your account is inactive");
+                    "Your account is inactive"
+            );
         }
 
         order.setSupplier(supplier);
@@ -185,13 +207,25 @@ public class OrderService {
                 user.getId(),
                 "Your order " + savedOrder.getOrder()
                         + " has been created successfully.",
-                "ORDER_CREATED");
+                "ORDER_CREATED"
+        );
+
+        activityLogService.logActivity(
+                user.getId(),
+                "CREATE",
+                "ORDER",
+                savedOrder.getId(),
+                "Order created: " + savedOrder.getOrder()
+        );
 
         return savedOrder;
     }
 
-    // DELETE ORDER
-    public void deleteOrders(Long id) {
+    // DELETE ORDER + ACTIVITY LOG
+    @Transactional
+    public void deleteOrders(
+            Long id,
+            String userEmail) {
 
         Order order = orderRepository.findById(id)
                 .orElseThrow(() ->
@@ -200,17 +234,37 @@ public class OrderService {
         if (shipmentRepository.existsByOrder_Id(id)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Cannot delete order because it is currently in shipment");
+                    "Cannot delete order because it is currently in shipment"
+            );
         }
 
+        User actor = userRepository.findByEmail(userEmail)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "User not found"
+                        ));
+
+        String orderName = order.getOrder();
+
         orderRepository.delete(order);
+
+        activityLogService.logActivity(
+                actor.getId(),
+                "DELETE",
+                "ORDER",
+                id,
+                "Order deleted: " + orderName
+        );
     }
 
-    // UPDATE ORDER
+    // UPDATE ORDER + ACTIVITY LOG
+    @Transactional
     public Order updateOrders(
             Order order,
             Long id,
-            Long supplierId) {
+            Long supplierId,
+            String userEmail) {
 
         Order existord = orderRepository.findById(id)
                 .orElseThrow(() ->
@@ -220,9 +274,26 @@ public class OrderService {
                 .orElseThrow(() ->
                         new RuntimeException("Supplier not found"));
 
+        User actor = userRepository.findByEmail(userEmail)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "User not found"
+                        ));
+
         existord.setOrder(order.getOrder());
         existord.setSupplier(supplier);
 
-        return orderRepository.save(existord);
+        Order updatedOrder = orderRepository.save(existord);
+
+        activityLogService.logActivity(
+                actor.getId(),
+                "UPDATE",
+                "ORDER",
+                updatedOrder.getId(),
+                "Order updated: " + updatedOrder.getOrder()
+        );
+
+        return updatedOrder;
     }
 }

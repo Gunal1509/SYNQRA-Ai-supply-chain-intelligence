@@ -8,75 +8,38 @@ import Login from './Pages/Login';
 import AiAssisstant from './Pages/AiAssisstant';
 import UserManagement from "./Pages/UserManagement";
 import Notifications from "./Pages/Notifications";
+import ActivityLogs from "./Pages/ActivityLogs";
 
 import ProtectedRoute from './Components/ProtectedRoute';
 
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 function App() {
-
     return (
         <BrowserRouter>
-
             <Routes>
 
                 {/* PUBLIC */}
-
-                <Route
-                    path="/"
-                    element={<Signup />}
-                />
-
-                <Route
-                    path="/Login"
-                    element={<Login />}
-                />
+                <Route path="/" element={<Signup />} />
+                <Route path="/Login" element={<Login />} />
 
                 {/* PROTECTED */}
-
                 <Route element={<ProtectedRoute />}>
+                    <Route element={<Dashboardlayout />}>
 
-                    <Route
-                        element={<Dashboardlayout />}
-                    >
-
-                        <Route
-                            path="/Dashboard"
-                            element={<Dashboard />}
-                        />
-
-                        <Route
-                            path="/Orders"
-                            element={<Orders />}
-                        />
-
-                        <Route
-                            path="/Suppliers"
-                            element={<Suppliers />}
-                        />
-
-                        <Route
-                            path="/Shipments"
-                            element={<Shipments />}
-                        />
-
-                        <Route
-                            path="/AiAssisstant"
-                            element={<AiAssisstant />}
-                        />
-                        <Route
-    path="/Users"
-    element={<UserManagement />}
-    
-/>
-<Route path="/notifications" element={<Notifications />} />
+                        <Route path="/Dashboard" element={<Dashboard />} />
+                        <Route path="/Orders" element={<Orders />} />
+                        <Route path="/Suppliers" element={<Suppliers />} />
+                        <Route path="/Shipments" element={<Shipments />} />
+                        <Route path="/AiAssisstant" element={<AiAssisstant />} />
+                        <Route path="/Users" element={<UserManagement />} />
+                        <Route path="/notifications" element={<Notifications />} />
+                        <Route path="/ActivityLogs" element={<ActivityLogs />} />
 
                     </Route>
-
                 </Route>
 
             </Routes>
-
         </BrowserRouter>
     );
 }

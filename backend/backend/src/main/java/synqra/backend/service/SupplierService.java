@@ -8,8 +8,12 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+
 import synqra.backend.entity.Supplier;
 import synqra.backend.repository.SupplierRepository;
+import synqra.backend.repository.UserRepository;
 
 import java.util.List;
 import java.util.Set;
@@ -18,31 +22,56 @@ import java.util.Set;
 public class SupplierService {
 
     private final SupplierRepository supplierRepository;
+    private final UserRepository userRepository;
+    private final ActivityLogService activityLogService;
 
     private static final Set<String> ALLOWED_SORT_FIELDS =
             Set.of("id", "name", "location", "status", "reliabilityScore");
 
-    public SupplierService(SupplierRepository supplierRepository) {
+    public SupplierService(
+            SupplierRepository supplierRepository,
+            UserRepository userRepository,
+            ActivityLogService activityLogService) {
+
         this.supplierRepository = supplierRepository;
+        this.userRepository = userRepository;
+        this.activityLogService = activityLogService;
     }
 
-    // Existing CRUD methods
-
+    // GET ALL SUPPLIERS
     public List<Supplier> getSuppliers() {
         return supplierRepository.findAll();
     }
 
+    // GET SUPPLIER BY ID
     public Supplier getSupplierById(Long id) {
         return supplierRepository.findById(id)
                 .orElseThrow(() ->
                         new RuntimeException("Supplier not found"));
     }
 
+    // CREATE SUPPLIER + ACTIVITY LOG
     public Supplier createSupplier(Supplier supplier) {
-        return supplierRepository.save(supplier);
+
+        Supplier savedSupplier =
+                supplierRepository.save(supplier);
+
+        Long userId = getCurrentUserId();
+
+        activityLogService.logActivity(
+                userId,
+                "CREATE",
+                "SUPPLIER",
+                savedSupplier.getId(),
+                "Supplier created: " + savedSupplier.getName()
+        );
+
+        return savedSupplier;
     }
 
+    // UPDATE SUPPLIER + ACTIVITY LOG
     public Supplier updateSupplier(Long id, Supplier supplier) {
+
         Supplier existingSupplier = supplierRepository.findById(id)
                 .orElseThrow(() ->
                         new RuntimeException("Supplier not found"));
@@ -54,10 +83,25 @@ public class SupplierService {
                 supplier.getReliabilityScore());
         existingSupplier.setStatus(supplier.getStatus());
 
-        return supplierRepository.save(existingSupplier);
+        Supplier updatedSupplier =
+                supplierRepository.save(existingSupplier);
+
+        Long userId = getCurrentUserId();
+
+        activityLogService.logActivity(
+                userId,
+                "UPDATE",
+                "SUPPLIER",
+                updatedSupplier.getId(),
+                "Supplier updated: " + updatedSupplier.getName()
+        );
+
+        return updatedSupplier;
     }
 
+    // DELETE SUPPLIER
     public void deleteSupplier(Long id) {
+
         Supplier existingSupplier = supplierRepository.findById(id)
                 .orElseThrow(() ->
                         new RuntimeException("Supplier not found"));
@@ -65,6 +109,7 @@ public class SupplierService {
         supplierRepository.delete(existingSupplier);
     }
 
+    // GET PAGINATED SUPPLIERS
     public Page<Supplier> getSuppliersPaged(
             int page,
             int size,
@@ -79,9 +124,11 @@ public class SupplierService {
             size = 10;
         }
 
-        if (!ALLOWED_SORT_FIELDS.contains(sortBy)) {
+        if (sortBy == null ||
+                !ALLOWED_SORT_FIELDS.contains(sortBy)) {
             sortBy = "id";
         }
+
         Sort.Direction sortDirection =
                 "desc".equalsIgnoreCase(direction)
                         ? Sort.Direction.DESC
@@ -99,8 +146,9 @@ public class SupplierService {
             var predicate = criteriaBuilder.conjunction();
 
             if (search != null && !search.trim().isEmpty()) {
-                String keyword = "%" +
-                        search.trim().toLowerCase() + "%";
+
+                String keyword =
+                        "%" + search.trim().toLowerCase() + "%";
 
                 predicate = criteriaBuilder.and(
                         predicate,
@@ -118,6 +166,7 @@ public class SupplierService {
                         )
                 );
             }
+
             if (status != null
                     && !status.isBlank()
                     && !"ALL".equalsIgnoreCase(status)) {
@@ -136,5 +185,22 @@ public class SupplierService {
         };
 
         return supplierRepository.findAll(specification, pageable);
+    }
+
+    // GET AUTHENTICATED USER ID
+    private Long getCurrentUserId() {
+
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication.getName() == null) {
+            return null;
+        }
+
+        return userRepository.findByEmail(authentication.getName())
+                .map(user -> user.getId())
+                .orElse(null);
     }
 }
