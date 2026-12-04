@@ -74,6 +74,64 @@ public class NotificationController {
                 user.getId());
     }
 
+    // ADMIN SEND NOTIFICATION
+    @PostMapping("/admin/send")
+    public ResponseEntity<Notification> sendAdminNotification(
+            @RequestBody Map<String, Object> request,
+            Authentication authentication) {
+
+        User admin = getLoggedInUser(authentication);
+
+        if (!"ADMIN".equalsIgnoreCase(admin.getRole())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only administrators can send notifications");
+        }
+
+        Object userIdValue = request.get("userId");
+        Object messageValue = request.get("message");
+        Object typeValue = request.get("type");
+
+        if (userIdValue == null
+                || messageValue == null
+                || typeValue == null) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "userId, message and type are required");
+        }
+
+        Long userId;
+
+        try {
+            userId = Long.valueOf(userIdValue.toString());
+        } catch (NumberFormatException ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid userId");
+        }
+
+        String message = messageValue.toString().trim();
+        String type = typeValue.toString().trim();
+
+        if (message.isEmpty() || type.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Message and type cannot be empty");
+        }
+
+        Notification notification =
+                notificationService.sendAdminNotification(
+                        userId,
+                        message,
+                        type
+                );
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(notification);
+    }
+
+    // GET LOGGED-IN USER
     private User getLoggedInUser(Authentication authentication) {
 
         if (authentication == null) {

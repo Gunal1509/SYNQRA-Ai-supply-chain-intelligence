@@ -15,16 +15,19 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final JwtService jwtService;
+    private final ActivityLogService activityLogService;
 
     private final BCryptPasswordEncoder passwordEncoder =
             new BCryptPasswordEncoder();
 
     public UserService(
             UserRepository userRepository,
-            JwtService jwtService) {
+            JwtService jwtService,
+            ActivityLogService activityLogService) {
 
         this.userRepository = userRepository;
         this.jwtService = jwtService;
+        this.activityLogService = activityLogService;
     }
 
     public User signup(User user) {
@@ -43,7 +46,7 @@ public class UserService {
         return userRepository.save(user);
     }
 
-    // LOGIN
+    // LOGIN + ACTIVITY LOG
     public Map<String, Object> login(
             String email,
             String password) {
@@ -66,6 +69,15 @@ public class UserService {
         String token = jwtService.generateToken(
                 user.getEmail(),
                 user.getRole()
+        );
+
+        // Record successful login
+        activityLogService.logActivity(
+                user.getId(),
+                "LOGIN",
+                "USER",
+                user.getId(),
+                user.getUsername() + " logged in successfully"
         );
 
         return Map.of(

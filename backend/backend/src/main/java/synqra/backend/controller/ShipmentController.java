@@ -1,3 +1,4 @@
+
 package synqra.backend.controller;
 
 import org.springframework.web.bind.annotation.*;
@@ -42,23 +43,41 @@ public class ShipmentController {
         );
     }
 
+    // CREATE SHIPMENT
     @PostMapping
     public Shipment createShipment(
-            @RequestBody Shipment shipment) {
+            @RequestBody Shipment shipment,
+            Authentication authentication) {
 
-        return shipmentService.createShipment(shipment);
+        return shipmentService.createShipment(
+                shipment,
+                authentication.getName()
+        );
     }
 
+    // UPDATE SHIPMENT
     @PutMapping("/{id}")
     public Shipment updateShipment(
             @PathVariable Long id,
-            @RequestBody Shipment shipment) {
+            @RequestBody Shipment shipment,
+            Authentication authentication) {
 
-        return shipmentService.updateShipment(id, shipment);
+        return shipmentService.updateShipment(
+                id,
+                shipment,
+                authentication.getName()
+        );
     }
 
+    // DELETE SHIPMENT
     @DeleteMapping("/{id}")
-    public void deleteShipment(@PathVariable Long id) {
-        shipmentService.deleteShipment(id);
+    public void deleteShipment(
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        shipmentService.deleteShipment(
+                id,
+                authentication.getName()
+        );
     }
 }

@@ -124,6 +124,13 @@ export const getShipmentHistory = async (shipmentId) => {
 
     return response.data;
 };
+export const getActivityLogs = async (filters = {}) => {
+    const response = await axiosInstance.get("/api/admin/activity-logs", {
+        params: filters
+    });
+
+    return response.data;
+};
 
 
 export const updateShipment = async (id, shipment) => {

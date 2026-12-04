@@ -1,3 +1,4 @@
+
 package synqra.backend.controller;
 
 import synqra.backend.entity.Order;
@@ -43,6 +44,7 @@ public class OrderController {
         return PageResponse.from(result);
     }
 
+    // CREATE ORDER
     @PostMapping
     public Order createOrders(
             @RequestBody Order order,
@@ -68,17 +70,31 @@ public class OrderController {
         );
     }
 
+    // DELETE ORDER
     @DeleteMapping("/{id}")
-    public void deleteOrder(@PathVariable Long id) {
-        orderService.deleteOrders(id);
+    public void deleteOrder(
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        orderService.deleteOrders(
+                id,
+                authentication.getName()
+        );
     }
 
+    // UPDATE ORDER
     @PutMapping("/{id}")
     public Order updateOrder(
             @PathVariable Long id,
             @RequestBody Order order,
-            @RequestParam Long supplierId) {
+            @RequestParam Long supplierId,
+            Authentication authentication) {
 
-        return orderService.updateOrders(order, id, supplierId);
+        return orderService.updateOrders(
+                order,
+                id,
+                supplierId,
+                authentication.getName()
+        );
     }
 }

@@ -78,14 +78,25 @@ function Sidebar() {
           Suppliers
         </NavLink>
 
+        {/* ADMIN */}
         {role === "ADMIN" && (
-          <NavLink
-            className={linkClass}
-            to="/Users"
-            onClick={closeMenu}
-          >
-            Users
-          </NavLink>
+          <>
+            <NavLink
+              className={linkClass}
+              to="/Users"
+              onClick={closeMenu}
+            >
+              Users
+            </NavLink>
+
+            <NavLink
+              className={linkClass}
+              to="/ActivityLogs"
+              onClick={closeMenu}
+            >
+              Activity Logs
+            </NavLink>
+          </>
         )}
       </aside>
     </>
