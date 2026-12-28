@@ -674,3 +674,61 @@ td {
     font-size: 24px;
   }
 }
+
+/* ==============================
+   DASHBOARD SUPPLIER RISK SECTION
+============================== */
+
+.dashboard-risk-section {
+  margin-top: 28px;
+  padding: 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.04);
+}
+
+.dashboard-risk-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.dashboard-risk-header h2 {
+  margin: 0;
+  font-size: 20px;
+  color: #1e293b;
+}
+
+.dashboard-risk-header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.dashboard-risk-refresh,
+.dashboard-risk-details-btn {
+  padding: 8px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #f8fafc;
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dashboard-risk-refresh:hover:not(:disabled),
+.dashboard-risk-details-btn:hover {
+  background: #eff6ff;
+  border-color: #2563eb;
+  color: #1d4ed8;
+}
+
+.dashboard-risk-refresh:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

@@ -1,10 +1,11 @@
-
 package synqra.backend.controller;
 
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.validation.Valid;
+import synqra.backend.dto.SupplierPerformanceDto;
 import synqra.backend.entity.Supplier;
+import synqra.backend.service.SupplierPerformanceService;
 import synqra.backend.service.SupplierService;
 import synqra.backend.dto.PageResponse;
 
@@ -12,16 +13,24 @@ import org.springframework.data.domain.Page;
 
 import java.util.List;
 
+// This REST controller handles HTTP requests for suppliers,
+// including existing CRUD operations and historical performance metrics.
 @RestController
 @RequestMapping("/api/suppliers")
 @CrossOrigin(origins = "http://localhost:5173")
 public class SupplierController {
 
     private final SupplierService supplierService;
+    private final SupplierPerformanceService supplierPerformanceService;
 
-    public SupplierController(SupplierService supplierService) {
+    // Constructor dependency injection for both supplier services.
+    public SupplierController(
+            SupplierService supplierService,
+            SupplierPerformanceService supplierPerformanceService) {
         this.supplierService = supplierService;
+        this.supplierPerformanceService = supplierPerformanceService;
     }
+
     @GetMapping
     public List<Supplier> getSuppliers() {
         return supplierService.getSuppliers();
@@ -44,7 +53,18 @@ public class SupplierController {
         return PageResponse.from(result);
     }
 
-   
+    // Get historical performance metrics for all suppliers
+    @GetMapping("/performance")
+    public List<SupplierPerformanceDto> getAllSupplierPerformances() {
+        return supplierPerformanceService.getAllSupplierPerformances();
+    }
+
+    // Get historical performance metrics for a single supplier by ID
+    @GetMapping("/{id}/performance")
+    public SupplierPerformanceDto getSupplierPerformanceById(@PathVariable Long id) {
+        return supplierPerformanceService.getSupplierPerformanceById(id);
+    }
+
     @GetMapping("/{id}")
     public Supplier getSupplierById(@PathVariable Long id) {
         return supplierService.getSupplierById(id);
@@ -56,7 +76,6 @@ public class SupplierController {
         return supplierService.createSupplier(supplier);
     }
 
-  
     @PutMapping("/{id}")
     public Supplier updateSupplier(
             @PathVariable Long id,

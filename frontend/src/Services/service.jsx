@@ -100,6 +100,18 @@ export const deleteSupplier = async (id) => {
     return response.data;
 };
 
+// Fetches ML risk prediction and historical metrics for a single supplier
+// from Spring Boot (GET /api/suppliers/{id}/risk-prediction).
+export const getSupplierRiskPrediction = async (id, options = {}) => {
+    const response = await axiosInstance.get(
+        `${SUPPLIER_API}/${id}/risk-prediction`,
+        {
+            skipAlert: options.skipAlert ?? false
+        }
+    );
+    return response.data;
+};
+
 // SHIPMENTS
 
 const SHIPMENT_API = "/api/shipments";

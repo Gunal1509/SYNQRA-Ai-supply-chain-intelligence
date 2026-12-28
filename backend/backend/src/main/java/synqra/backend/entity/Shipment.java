@@ -1,3 +1,4 @@
+
 package synqra.backend.entity;
 
 import jakarta.persistence.*;
@@ -25,6 +26,9 @@ public class Shipment {
 
     @NotNull(message = "Expected delivery is required")
     private LocalDate expectedDelivery;
+
+    @Column(name = "actual_delivery_date")
+    private LocalDate actualDeliveryDate;
 
     @NotNull(message = "Order is required")
     @OneToOne
@@ -69,6 +73,14 @@ public class Shipment {
 
     public void setExpectedDelivery(LocalDate expectedDelivery) {
         this.expectedDelivery = expectedDelivery;
+    }
+
+    public LocalDate getActualDeliveryDate() {
+        return actualDeliveryDate;
+    }
+
+    public void setActualDeliveryDate(LocalDate actualDeliveryDate) {
+        this.actualDeliveryDate = actualDeliveryDate;
     }
 
     public Order getOrder() {

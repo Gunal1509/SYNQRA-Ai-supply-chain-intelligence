@@ -87,8 +87,8 @@ axiosInstance.interceptors.response.use(
             }
         }
 
-        // Show one centralized error message
-        if (typeof window !== "undefined") {
+        // Show one centralized error message unless the caller handles it inline
+        if (typeof window !== "undefined" && !error.config?.skipAlert) {
             alert(errorMessage);
         }
 
