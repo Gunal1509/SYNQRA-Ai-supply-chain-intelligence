@@ -18,6 +18,7 @@ import synqra.backend.repository.OrderHistoryRepository;
 import synqra.backend.repository.ShipmentHistoryRepository;
 import synqra.backend.repository.UserRepository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 
@@ -87,7 +88,6 @@ public class ShipmentService {
                     "Cannot create shipment history for an order without an owner");
         }
 
-        // Prevent a user from attaching a shipment to another user's order.
         if (!order.getUser().getId().equals(actor.getId())) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
@@ -96,10 +96,18 @@ public class ShipmentService {
 
         shipment.setOrder(order);
 
+        // Record actual delivery date when already delivered.
+        if (isDelivered(shipment.getStatus())) {
+            if (shipment.getActualDeliveryDate() == null) {
+                shipment.setActualDeliveryDate(LocalDate.now());
+            }
+        } else {
+            shipment.setActualDeliveryDate(null);
+        }
+
         String previousOrderStatus = order.getStatus();
         String newStatus = shipment.getStatus();
 
-        // Update order status and record history if changed.
         if (!Objects.equals(previousOrderStatus, newStatus)) {
 
             order.setStatus(newStatus);
@@ -126,7 +134,6 @@ public class ShipmentService {
         Shipment savedShipment =
                 shipmentRepository.save(shipment);
 
-        // Initial shipment history.
         saveShipmentHistory(
                 savedShipment,
                 null,
@@ -134,7 +141,6 @@ public class ShipmentService {
                 "Shipment created."
         );
 
-        // Activity log.
         activityLogService.logActivity(
                 actor.getId(),
                 "CREATE",
@@ -211,14 +217,12 @@ public class ShipmentService {
                     "Cannot create history for an order without an owner");
         }
 
-        // Restrict shipment updates to the authenticated owner.
         if (!order.getUser().getId().equals(actor.getId())) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "You are not authorized to update this shipment");
         }
 
-        // Prevent moving a shipment to a different order.
         if (!Objects.equals(
                 existingShipment.getOrder().getId(),
                 order.getId())) {
@@ -237,6 +241,7 @@ public class ShipmentService {
         String previousOrderStatus =
                 order.getStatus();
 
+        // Update shipment fields.
         existingShipment.setTrackingNumber(
                 shipment.getTrackingNumber());
 
@@ -248,15 +253,34 @@ public class ShipmentService {
         existingShipment.setExpectedDelivery(
                 shipment.getExpectedDelivery());
 
-        // Keep the existing order relationship.
         existingShipment.setOrder(order);
+
+        // Maintain actual delivery date consistently.
+        if (isDelivered(newShipmentStatus)) {
+
+            if (shipment.getActualDeliveryDate() != null) {
+                // Accept a supplied historical delivery date.
+                existingShipment.setActualDeliveryDate(
+                        shipment.getActualDeliveryDate());
+
+            } else if (!isDelivered(previousShipmentStatus)) {
+                // Newly delivered shipment.
+                existingShipment.setActualDeliveryDate(
+                        LocalDate.now());
+            }
+
+            // If already delivered and no new date was supplied,
+            // preserve its existing actual delivery date.
+
+        } else {
+            existingShipment.setActualDeliveryDate(null);
+        }
 
         boolean shipmentStatusChanged =
                 !Objects.equals(
                         previousShipmentStatus,
                         newShipmentStatus);
 
-        // Record shipment status history.
         if (shipmentStatusChanged) {
 
             saveShipmentHistory(
@@ -272,7 +296,6 @@ public class ShipmentService {
                         previousOrderStatus,
                         newShipmentStatus);
 
-        // Synchronize order status.
         if (orderStatusChanged) {
 
             order.setStatus(newShipmentStatus);
@@ -289,7 +312,6 @@ public class ShipmentService {
         Shipment savedShipment =
                 shipmentRepository.save(existingShipment);
 
-        // General shipment update activity.
         activityLogService.logActivity(
                 actor.getId(),
                 "UPDATE",
@@ -299,7 +321,6 @@ public class ShipmentService {
                         + savedShipment.getTrackingNumber()
         );
 
-        // Shipment status change activity.
         if (shipmentStatusChanged) {
 
             activityLogService.logActivity(
@@ -314,7 +335,6 @@ public class ShipmentService {
             );
         }
 
-        // Associated order status change activity.
         if (orderStatusChanged) {
 
             activityLogService.logActivity(
@@ -372,6 +392,12 @@ public class ShipmentService {
                 "Shipment deleted. Tracking number: "
                         + trackingNumber
         );
+    }
+
+    // CHECK DELIVERED STATUS
+    private boolean isDelivered(String status) {
+        return status != null
+                && "DELIVERED".equalsIgnoreCase(status.trim());
     }
 
     // GET AUTHENTICATED USER

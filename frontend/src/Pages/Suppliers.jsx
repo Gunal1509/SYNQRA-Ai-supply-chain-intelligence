@@ -1,16 +1,23 @@
+// This page manages supplier CRUD operations (create, edit, search, filter, sort, paginate)
+// and displays each supplier's ML-predicted risk level and detailed risk modal.
 
-import React, { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 
 import {
   createSupplier,
   updateSupplier,
-  getSuppliersPaged
+  getSuppliersPaged,
+  getSupplierRiskPrediction
 } from "../Services/service";
+
+import { formatRiskLabel, getRiskBadgeClass } from "../Utils/riskUtils";
 
 import LoadingSpinner from "../Components/LoadingSpinner";
 import EmptyState from "../Components/EmptyState";
 import ErrorState from "../Components/ErrorState";
+import SupplierRiskModal from "../Components/SupplierRiskModal";
 
+import "../styles/Dashboardlayout.css";
 import "../styles/Suppliers.css";
 
 const initialForm = {
@@ -41,7 +48,53 @@ const Suppliers = () => {
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
 
+  // Supplier ML risk prediction state (keyed by supplier ID)
+  const [riskPredictions, setRiskPredictions] = useState({});
+  const [riskLoading, setRiskLoading] = useState(false);
+  const [riskError, setRiskError] = useState("");
+  const [selectedRiskSupplier, setSelectedRiskSupplier] = useState(null);
+
   const savingRef = useRef(false);
+
+  // LOAD PREDICTIONS FOR CURRENT SUPPLIERS
+  const loadRiskPredictions = useCallback(async (supplierList) => {
+    if (!supplierList || supplierList.length === 0) {
+      setRiskPredictions({});
+      setRiskError("");
+      return;
+    }
+
+    setRiskLoading(true);
+    setRiskError("");
+
+    const results = await Promise.allSettled(
+      supplierList.map((supplier) =>
+        getSupplierRiskPrediction(supplier.id, { skipAlert: true })
+      )
+    );
+
+    const updatedMap = {};
+    let failedCount = 0;
+
+    results.forEach((result, index) => {
+      const supplier = supplierList[index];
+      if (result.status === "fulfilled") {
+        updatedMap[supplier.id] = result.value;
+      } else {
+        failedCount++;
+      }
+    });
+
+    setRiskPredictions(updatedMap);
+
+    if (failedCount > 0) {
+      setRiskError(
+        "Some supplier risk predictions could not be loaded. Make sure the Python FastAPI service is running on port 8000."
+      );
+    }
+
+    setRiskLoading(false);
+  }, []);
 
   // LOAD SUPPLIERS
   const loadSuppliers = useCallback(async () => {
@@ -58,22 +111,56 @@ const Suppliers = () => {
         direction
       });
 
-      setSuppliers(data.content || []);
+      const list = data.content || [];
+      setSuppliers(list);
       setTotalElements(data.totalElements || 0);
       setTotalPages(data.totalPages || 0);
+
+      loadRiskPredictions(list);
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        "Failed to load suppliers. Please try again."
+          "Failed to load suppliers. Please try again."
       );
     } finally {
       setLoading(false);
     }
-  }, [page, size, search, statusFilter, sortBy, direction]);
+  }, [page, size, search, statusFilter, sortBy, direction, loadRiskPredictions]);
 
   useEffect(() => {
-    loadSuppliers();
-  }, [loadSuppliers]);
+    let cancelled = false;
+
+    getSuppliersPaged({
+      page,
+      size,
+      search,
+      status: statusFilter,
+      sortBy,
+      direction
+    })
+      .then((data) => {
+        if (cancelled) return;
+        const list = data.content || [];
+        setSuppliers(list);
+        setTotalElements(data.totalElements || 0);
+        setTotalPages(data.totalPages || 0);
+        setError("");
+        setLoading(false);
+        loadRiskPredictions(list);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(
+          err.response?.data?.message ||
+            "Failed to load suppliers. Please try again."
+        );
+        setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [page, size, search, statusFilter, sortBy, direction, loadRiskPredictions]);
 
   // RESET FORM
   const resetForm = () => {
@@ -123,7 +210,7 @@ const Suppliers = () => {
     } catch (err) {
       setActionError(
         err.response?.data?.message ||
-        "Unable to add supplier. Please try again."
+          "Unable to add supplier. Please try again."
       );
     } finally {
       savingRef.current = false;
@@ -171,7 +258,7 @@ const Suppliers = () => {
     } catch (err) {
       setActionError(
         err.response?.data?.message ||
-        "Unable to update supplier. Please try again."
+          "Unable to update supplier. Please try again."
       );
     } finally {
       savingRef.current = false;
@@ -197,11 +284,10 @@ const Suppliers = () => {
 
   return (
     <div className="suppliers-page">
-
       <div className="suppliers-header">
         <div>
           <h1>Suppliers</h1>
-          <p>Manage your suppliers and their performance.</p>
+          <p>Manage your suppliers, performance, and ML risk predictions.</p>
         </div>
 
         <div className="supplier-total">
@@ -223,7 +309,6 @@ const Suppliers = () => {
 
           <form onSubmit={handleAdd}>
             <div className="supplier-form-grid">
-
               <div className="supplier-field">
                 <label htmlFor="supplier-name">Name</label>
                 <input
@@ -298,7 +383,6 @@ const Suppliers = () => {
                   <option value="Inactive">Inactive</option>
                 </select>
               </div>
-
             </div>
 
             <button
@@ -319,7 +403,6 @@ const Suppliers = () => {
 
           <form onSubmit={handleUpdate}>
             <div className="supplier-form-grid">
-
               <div className="supplier-field">
                 <label htmlFor="edit-supplier-name">Name</label>
                 <input
@@ -390,7 +473,6 @@ const Suppliers = () => {
                   <option value="Inactive">Inactive</option>
                 </select>
               </div>
-
             </div>
 
             <div className="supplier-form-actions">
@@ -417,7 +499,6 @@ const Suppliers = () => {
 
       {/* SEARCH AND FILTER TOOLBAR */}
       <div className="supplier-toolbar">
-
         <input
           type="text"
           placeholder="Search name or location..."
@@ -480,21 +561,30 @@ const Suppliers = () => {
           type="button"
           disabled={loading}
           onClick={() =>
-            setDirection((current) =>
-              current === "asc" ? "desc" : "asc"
-            )
+            setDirection((current) => (current === "asc" ? "desc" : "asc"))
           }
         >
           {direction === "asc" ? "Ascending ↑" : "Descending ↓"}
         </button>
       </div>
 
-      {/* SUPPLIER RESULTS */}
+      {/* RISK PREDICTION WARNING BANNER */}
+      {riskError && (
+        <div className="supplier-warning-banner" role="alert">
+          <span>{riskError}</span>
+          <button
+            type="button"
+            onClick={() => loadRiskPredictions(suppliers)}
+            disabled={riskLoading}
+          >
+            {riskLoading ? "Retrying..." : "Retry Predictions"}
+          </button>
+        </div>
+      )}
+
+      {/* SUPPLIER RESULTS TABLE */}
       {error ? (
-        <ErrorState
-          message={error}
-          onRetry={loadSuppliers}
-        />
+        <ErrorState message={error} onRetry={loadSuppliers} />
       ) : loading ? (
         <LoadingSpinner message="Loading suppliers..." />
       ) : suppliers.length === 0 ? (
@@ -504,56 +594,85 @@ const Suppliers = () => {
           onAction={editId === null ? scrollToAddForm : undefined}
         />
       ) : (
-        <div className="supplier-card-grid">
-          {suppliers.map((supplier) => (
-            <div className="supplier-card" key={supplier.id}>
+        <div className="table-container">
+          <table className="tables">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Contact</th>
+                <th>Location</th>
+                <th>Reliability Score</th>
+                <th>Status</th>
+                <th>Risk Level</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
 
-              <div className="supplier-card-header">
-                <span className="supplier-id">
-                  Supplier #{supplier.id}
-                </span>
+            <tbody>
+              {suppliers.map((supplier) => {
+                const prediction = riskPredictions[supplier.id];
+                const predictedRisk = prediction?.predictedRisk;
 
-                <span
-                  className={`supplier-status ${
-                    supplier.status?.toLowerCase() === "active"
-                      ? "status-active"
-                      : "status-inactive"
-                  }`}
-                >
-                  {supplier.status}
-                </span>
-              </div>
+                return (
+                  <tr key={supplier.id}>
+                    <td>#{supplier.id}</td>
+                    <td>
+                      <strong>{supplier.name}</strong>
+                    </td>
+                    <td>{supplier.contact}</td>
+                    <td>{supplier.location}</td>
+                    <td>
+                      {prediction
+                        ? `${prediction.reliabilityScore} / 100`
+                        : supplier.reliabilityScore}
+                    </td>
+                    <td>
+                      <span
+                        className={`supplier-status ${
+                          supplier.status?.toLowerCase() === "active"
+                            ? "status-active"
+                            : "status-inactive"
+                        }`}
+                      >
+                        {supplier.status}
+                      </span>
+                    </td>
+                    <td>
+                      {riskLoading && !prediction ? (
+                        <span className="risk-loading-text">Predicting...</span>
+                      ) : (
+                        <span className={getRiskBadgeClass(predictedRisk)}>
+                          {formatRiskLabel(predictedRisk)}
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      <div className="supplier-table-actions">
+                        <button
+                          type="button"
+                          className="supplier-table-edit-btn"
+                          disabled={saving || loading}
+                          onClick={() => handleEdit(supplier)}
+                        >
+                          Edit
+                        </button>
 
-              <h3>{supplier.name}</h3>
-
-              <div className="supplier-card-details">
-                <p>
-                  <span>Contact</span>
-                  <strong>{supplier.contact}</strong>
-                </p>
-
-                <p>
-                  <span>Location</span>
-                  <strong>{supplier.location}</strong>
-                </p>
-
-                <p>
-                  <span>Reliability Score</span>
-                  <strong>{supplier.reliabilityScore}</strong>
-                </p>
-              </div>
-
-              <button
-                type="button"
-                className="supplier-edit-btn"
-                disabled={saving || loading}
-                onClick={() => handleEdit(supplier)}
-              >
-                Edit Supplier
-              </button>
-
-            </div>
-          ))}
+                        <button
+                          type="button"
+                          className="supplier-risk-btn"
+                          disabled={saving || loading}
+                          onClick={() => setSelectedRiskSupplier(supplier)}
+                        >
+                          Risk Details
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 
@@ -573,17 +692,22 @@ const Suppliers = () => {
 
         <button
           type="button"
-          disabled={
-            loading ||
-            totalPages === 0 ||
-            page >= totalPages - 1
-          }
+          disabled={loading || totalPages === 0 || page >= totalPages - 1}
           onClick={() => setPage((current) => current + 1)}
         >
           Next
         </button>
       </div>
 
+      {/* SUPPLIER RISK DETAILS MODAL */}
+      {selectedRiskSupplier && (
+        <SupplierRiskModal
+          key={selectedRiskSupplier.id}
+          isOpen
+          supplier={selectedRiskSupplier}
+          onClose={() => setSelectedRiskSupplier(null)}
+        />
+      )}
     </div>
   );
 };
